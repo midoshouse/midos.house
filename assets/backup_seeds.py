@@ -35,7 +35,7 @@ def b(seed_id, room=None, *, race_id=None, startgg=None, async_room1=None, async
             page_resp = requests.get('https://ootrandomizer.com/seed/get', params={'id': seed_id})
             page_resp.raise_for_status()
             soup = bs4.BeautifulSoup(page_resp.text)
-            creation_timestamp = f"{email.utils.parsedate_to_datetime(soup.find(id='parsedTimestamp').string).astimezone(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+            creation_timestamp = f"{email.utils.parsedate_to_datetime(soup.find(id='parsedTimestamp').string).astimezone(datetime.timezone.utc):%FT%TZ}"
             file_hash = [urllib.parse.unquote(re.match('^/img/hash/(.+)\\.png$', img.attrs['src']).group(1)) for img in soup.find(id='seedHashBox').find_all('img')]
         spoiler_resp = requests.get('https://ootrandomizer.com/spoilers/get', params={'id': seed_id})
         if spoiler_resp.status_code != 400: # returns error 400 if no spoiler log has been generated

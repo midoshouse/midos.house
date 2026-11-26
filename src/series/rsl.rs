@@ -111,19 +111,24 @@ pub(crate) enum VersionedPreset {
     },
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum ScriptPathError {
-    #[error(transparent)] Git(#[from] gix::Error),
-    #[error("error fetching {}: {source}", .path.display())] GitFetch {
+    #[error(transparent)] #[is_network_error = false] Git(#[from] gix::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
+    #[error("error fetching {}: {source}", .path.display())]
+    #[is_network_error = false]
+    GitFetch {
         source: gix::Error,
         path: PathBuf,
     },
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[cfg(unix)]
     #[error("RSL script not found")]
+    #[is_network_error = false]
     NotFound(PathBuf),
     #[cfg(unix)]
     #[error("base rom not found")]
+    #[is_network_error = false]
     RomPath,
 }
 
@@ -268,12 +273,21 @@ pub(crate) struct Leaderboard {
     pub(crate) qualified: Vec<LeaderboardPlayer>,
 }
 
+#[derive(Debug, thiserror::Error, IsNetworkError)]
+pub(crate) enum LeaderboardError {
+    #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+}
+
 impl Leaderboard {
-    pub(crate) async fn get(http_client: &reqwest::Client) -> wheel::Result<Self> {
-        http_client.get("https://rsl.one/api/leaderboard")
-            .send().await?
-            .detailed_error_for_status().await?
-            .json_with_text_in_error().await
+    pub(crate) async fn get(http_client: &reqwest::Client) -> Result<Self, LeaderboardError> {
+        Ok(
+            http_client.get("https://rsl.one/api/leaderboard")
+                .send().await?
+                .detailed_error_for_status().await?
+                .json_with_text_in_error().await?
+        )
     }
 }
 

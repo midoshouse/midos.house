@@ -851,11 +851,15 @@ pub(crate) enum Error {
     #[error(transparent)] Event(#[from] event::Error),
     #[error(transparent)] Notification(#[from] crate::notification::IntoHtmlError),
     #[error(transparent)] Page(#[from] PageError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+    #[error(transparent)] RslLeaderboard(#[from] rsl::LeaderboardError),
     #[error(transparent)] Serenity(#[from] serenity::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
     #[error(transparent)] StartGG(#[from] startgg::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
     #[error("event has a discordGuild entry requirement but no Discord guild")]
     DiscordGuild,
     #[error("no such event")]

@@ -2104,24 +2104,26 @@ pub(crate) enum RaceHandleMode {
     AsyncForm,
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
 #[rocket_util(is_network_error)] //TODO different status codes (e.g. GatewayTimeout for timeout errors)?
 pub(crate) enum Error {
-    #[error(transparent)] Discord(#[from] discord_bot::Error),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Discord(#[from] discord_bot::Error),
     #[error(transparent)] Draft(#[from] draft::Error),
     #[error(transparent)] Event(#[from] event::DataError),
     #[error(transparent)] OotrWeb(#[from] ootr_web::Error),
-    #[error(transparent)] ParseInt(#[from] std::num::ParseIntError),
+    #[error(transparent)] #[is_network_error = false] ParseInt(#[from] std::num::ParseIntError),
     #[error(transparent)] ParseUser(#[from] racetime_bot::ParseUserError),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Roll(#[from] racetime_bot::RollError),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Roll(#[from] racetime_bot::RollError),
     #[error(transparent)] SeedData(#[from] seed::ExtraDataError),
     #[error(transparent)] Sheets(#[from] sheets::Error),
     #[error(transparent)] SlugOpenSingleSettings(#[from] sco::SingleSettingsError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error(transparent)] StartGG(#[from] startgg::Error),
-    #[error(transparent)] Url(#[from] url::ParseError),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
     #[error("anonymized entrant in race without hidden entrants")]
     AnonymizedEntrant,
     #[error("duplicate volunteer found in database")]
@@ -2135,6 +2137,7 @@ pub(crate) enum Error {
     #[error("no team with this ID")]
     UnknownTeam,
     #[error("start.gg entrant ID {entrant_id} is not associated with a Mido's House team")]
+    #[is_network_error = false]
     UnknownTeamStartGG {
         mh_series: Series,
         mh_event: String,
@@ -2144,6 +2147,7 @@ pub(crate) enum Error {
         context: &'static str,
     },
     #[error("Unqualified entrant ({racetime_id}) in event ({}/{event}) with SGL-style qualifiers", series.slug())]
+    #[is_network_error = false]
     UnqualifiedEntrant {
         series: Series,
         event: String,
@@ -2160,36 +2164,6 @@ impl From<racetime::model::AnonymousError> for Error {
 impl<E: Into<Error>> From<E> for StatusOrError<Error> {
     fn from(e: E) -> Self {
         Self::Err(e.into())
-    }
-}
-
-impl IsNetworkError for Error {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Discord(_) => false,
-            Self::Draft(e) => e.is_network_error(),
-            Self::Event(_) => false,
-            Self::OotrWeb(e) => e.is_network_error(),
-            Self::ParseInt(_) => false,
-            Self::ParseUser(e) => e.is_network_error(),
-            Self::Reqwest(e) => e.is_network_error(),
-            Self::Roll(_) => false, //TODO
-            Self::SeedData(e) => e.is_network_error(),
-            Self::Sheets(e) => e.is_network_error(),
-            Self::SlugOpenSingleSettings(e) => e.is_network_error(),
-            Self::Sql(_) => false,
-            Self::StartGG(e) => e.is_network_error(),
-            Self::Url(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::AnonymizedEntrant => false,
-            Self::DuplicateVolunteer => false,
-            Self::PoolPlaceholder => false,
-            Self::StartGGToken => false,
-            Self::UnknownMember => false,
-            Self::UnknownTeam => false,
-            Self::UnknownTeamStartGG { .. } => false,
-            Self::UnqualifiedEntrant { .. } => false,
-        }
     }
 }
 
@@ -3387,42 +3361,25 @@ async fn import_race<'a>(mut transaction: Transaction<'a, Postgres>, discord_ctx
     Ok(transaction)
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum AutoImportError {
     #[error(transparent)] Calendar(#[from] Error),
-    #[error(transparent)] Discord(#[from] discord_bot::Error),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Discord(#[from] discord_bot::Error),
     #[error(transparent)] Event(#[from] event::Error),
     #[error(transparent)] EventData(#[from] event::DataError),
-    #[error(transparent)] IntoEntrant(wheel::Error),
-    #[error(transparent)] LeagueSchedule(wheel::Error),
-    #[error(transparent)] NightReport(wheel::Error),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error(transparent)] Scrubs(#[from] scrubs::ImportError),
-    #[error(transparent)] Serenity(#[from] serenity::Error),
-    #[error(transparent)] SglInPersonSchedule(wheel::Error),
-    #[error(transparent)] SglOnlineSchedule(wheel::Error),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Serenity(#[from] serenity::Error),
+    #[error(transparent)] SglInPerson(#[from] sgl::InPersonScheduleError),
+    #[error(transparent)] SglOnline(#[from] sgl::OnlineScheduleError),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error(transparent)] StartGG(#[from] startgg::Error),
-    #[error(transparent)] Url(#[from] url::ParseError),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
     #[error("HTTP error{}: {}", if let Some(url) = .0.url() { format!(" at {url}") } else { String::default() }, .0)]
     Http(#[from] reqwest::Error),
-}
-
-impl IsNetworkError for AutoImportError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Calendar(e) => e.is_network_error(),
-            Self::Discord(_) => false,
-            Self::Event(e) => e.is_network_error(),
-            Self::EventData(_) => false,
-            Self::IntoEntrant(e) | Self::LeagueSchedule(e) | Self::NightReport(e) | Self::SglInPersonSchedule(e) | Self::SglOnlineSchedule(e) => e.is_network_error(),
-            Self::Scrubs(e) => e.is_network_error(),
-            Self::Serenity(_) => false,
-            Self::Sql(_) => false,
-            Self::StartGG(e) => e.is_network_error(),
-            Self::Url(_) => false,
-            Self::Http(e) => e.is_network_error(),
-        }
-    }
 }
 
 async fn auto_import_races_inner(global: &GlobalState, mut shutdown: rocket::Shutdown) -> Result<(), AutoImportError> {
@@ -3441,8 +3398,8 @@ async fn auto_import_races_inner(global: &GlobalState, mut shutdown: rocket::Shu
                         }
                         let schedule = global.http_client.get("https://league.ootrandomizer.com/scheduleJson")
                             .send().await?
-                            .detailed_error_for_status().await.map_err(AutoImportError::LeagueSchedule)?
-                            .json_with_text_in_error::<league::Schedule>().await.map_err(AutoImportError::LeagueSchedule)?;
+                            .detailed_error_for_status().await?
+                            .json_with_text_in_error::<league::Schedule>().await?;
                         for match_data in schedule.matches {
                             if match_data.id <= 1241 { continue } // seasons 5 to 9
                             let mut new_race = Race {
@@ -3451,8 +3408,8 @@ async fn auto_import_races_inner(global: &GlobalState, mut shutdown: rocket::Shu
                                 event: event.event.to_string(),
                                 source: Source::League { id: match_data.id },
                                 entrants: Entrants::Two([
-                                    match_data.player_a.into_entrant(&global.http_client).await.map_err(AutoImportError::IntoEntrant)?,
-                                    match_data.player_b.into_entrant(&global.http_client).await.map_err(AutoImportError::IntoEntrant)?,
+                                    match_data.player_a.into_entrant(&global.http_client).await?,
+                                    match_data.player_b.into_entrant(&global.http_client).await?,
                                 ]),
                                 phase: None,
                                 round: Some(match_data.division),
@@ -3533,7 +3490,7 @@ async fn auto_import_races_inner(global: &GlobalState, mut shutdown: rocket::Shu
                 }
             }
             if let Some(ref speedgaming_slug) = event.speedgaming_slug {
-                let schedule = sgl::online_schedule(&global.http_client, speedgaming_slug).await.map_err(AutoImportError::SglOnlineSchedule)?;
+                let schedule = sgl::online_schedule(&global.http_client, speedgaming_slug).await?;
                 let races = Race::for_event(&mut transaction, &global.http_client, &event).await?.into_iter().map(|race| Event { race, kind: EventKind::Normal });
                 let (mut existing_races, mut unassigned_races) = races.partition::<Vec<_>, _>(|cal_event| matches!(cal_event.race.source, Source::SpeedGamingOnline { .. } | Source::StartGGSpeedGamingOnline { .. }));
                 unassigned_races.retain(|cal_event| !matches!(cal_event.race.source, Source::SpeedGamingInPerson { .. } | Source::StartGGSpeedGamingInPerson { .. }));
@@ -3643,7 +3600,7 @@ async fn auto_import_races_inner(global: &GlobalState, mut shutdown: rocket::Shu
                 }
             }
             if let Some(tournament_id) = event.speedgaming_in_person_id {
-                let schedule = sgl::in_person_schedule(global, tournament_id).await.map_err(AutoImportError::SglInPersonSchedule)?;
+                let schedule = sgl::in_person_schedule(global, tournament_id).await?;
                 let races = Race::for_event(&mut transaction, &global.http_client, &event).await?.into_iter().map(|race| Event { race, kind: EventKind::Normal });
                 let (mut existing_races, mut unassigned_races) = races.partition::<Vec<_>, _>(|cal_event| matches!(cal_event.race.source, Source::SpeedGamingInPerson { .. } | Source::StartGGSpeedGamingInPerson { .. }));
                 unassigned_races.retain(|cal_event| !matches!(cal_event.race.source, Source::SpeedGamingOnline { .. } | Source::StartGGSpeedGamingOnline { .. }));
@@ -3797,7 +3754,7 @@ pub(crate) async fn auto_import_races(global: Arc<GlobalState>, shutdown: rocket
                     eprintln!("failed to auto-import races (retrying in {}): {e} ({e:?})", English.format_duration(wait_time, true));
                     if wait_time >= Duration::from_hours(1) {
                         if let Environment::Production = Environment::default() {
-                            wheel::night_report(&format!("{}/error", night_path()), Some(&format!("failed to auto-import races (retrying in {}): {e} ({e:?})", English.format_duration(wait_time, true)))).await.map_err(AutoImportError::NightReport)?;
+                            wheel::night_report(&format!("{}/error", night_path()), Some(&format!("failed to auto-import races (retrying in {}): {e} ({e:?})", English.format_duration(wait_time, true)))).await?;
                         }
                     }
                 }
@@ -3807,7 +3764,7 @@ pub(crate) async fn auto_import_races(global: Arc<GlobalState>, shutdown: rocket
             }
             Err(e) => {
                 if let Environment::Production = Environment::default() {
-                    wheel::night_report(&format!("{}/error", night_path()), Some(&format!("failed to auto-import races: {e} ({e:?})"))).await.map_err(AutoImportError::NightReport)?;
+                    wheel::night_report(&format!("{}/error", night_path()), Some(&format!("failed to auto-import races: {e} ({e:?})"))).await?;
                 }
                 break Err(e)
             }
@@ -4750,7 +4707,7 @@ pub(crate) async fn edit_race_form(mut transaction: Transaction<'_, Postgres>, g
             }
             Source::Sheet { timestamp } => p {
                 : "Google Form submission timestamp: ";
-                : timestamp.strftime("%A, %B %-d, %Y, %H:%M:%S").to_string();
+                : timestamp.strftime("%A, %B %-d, %Y, %T").to_string();
                 : " (unknown time zone)";
             }
             Source::StartGG { ref event, set: startgg::ID(ref set) } => {
@@ -5211,7 +5168,7 @@ pub(crate) async fn edit_race_post(global: &GlobalState, me: User, uri: Origin<'
                                             } else {
                                                 form.context.push_error(form::Error::validation("Couldn't parse patch file name from room data").with_name(field_name));
                                             }
-                                            Err(wheel::Error::ResponseStatus { inner, text, .. }) if inner.status() == Some(StatusCode::NOT_FOUND) && text.as_ref().is_ok_and(|text| text == "The indicated id is either invalid or has expired") => continue,
+                                            Err(wheel::traits::ResponseStatusError { inner, text, .. }) if inner.status() == Some(StatusCode::NOT_FOUND) && text.as_ref().is_ok_and(|text| text == "The indicated id is either invalid or has expired") => continue,
                                             Err(e) => form.context.push_error(form::Error::validation(format!("Error getting patch file from room data: {e}")).with_name(field_name)),
                                         },
                                         Err(e) => form.context.push_error(form::Error::validation(format!("Error getting patch file from room data: {e}")).with_name(field_name)),
@@ -5275,9 +5232,7 @@ pub(crate) async fn edit_race_post(global: &GlobalState, me: User, uri: Origin<'
                                     Err(e @ (racetime_bot::ParseUserError::Format | racetime_bot::ParseUserError::IdNotFound | racetime_bot::ParseUserError::InvalidUrl | racetime_bot::ParseUserError::MidosHouseId | racetime_bot::ParseUserError::MidosHouseUserNoRacetime | racetime_bot::ParseUserError::UrlNotFound)) => {
                                         form.context.push_error(form::Error::validation(e.to_string()).with_name(format!("restreamers.{}", language.short_code())));
                                     }
-                                    Err(racetime_bot::ParseUserError::Reqwest(e)) => return Err(e.into()),
-                                    Err(racetime_bot::ParseUserError::Sql(e)) => return Err(e.into()),
-                                    Err(racetime_bot::ParseUserError::Wheel(e)) => return Err(e.into()),
+                                    Err(e) => return Err(e.into()),
                                 }
                             }
                         }

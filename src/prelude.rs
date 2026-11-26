@@ -202,10 +202,13 @@ pub(crate) use {
             self,
             File,
         },
+        io::{
+            Annotate as _,
+            ResultExt as _,
+        },
         io_error_from_reqwest,
+        process::AsyncCommandOutputExt as _,
         traits::{
-            AsyncCommandOutputExt as _,
-            IoResultExt as _,
             IsNetworkError,
             ReqwestResponseExt as _,
             SendResultExt as _,

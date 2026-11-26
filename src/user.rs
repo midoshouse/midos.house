@@ -287,7 +287,7 @@ impl User {
     }
 
     /// Returns `Some(None)` if the user data can't be accessed. This may be because the user ID does not exist, or because the user profile is not public, see https://github.com/racetimeGG/racetime-app/blob/5892f8f80eb1bd9619244becc48bbc4607b76844/racetime/models/user.py#L274-L296
-    pub(crate) async fn racetime_user_data(&self, http_client: &reqwest::Client) -> wheel::Result<Option<Option<racetime::model::UserProfile>>> {
+    pub(crate) async fn racetime_user_data(&self, http_client: &reqwest::Client) -> Result<Option<Option<racetime::model::UserProfile>>, racetime_bot::UserDataError> {
         Ok(if let Some(ref racetime) = self.racetime {
             Some(racetime_bot::user_data(http_client, &racetime.id).await?)
         } else {

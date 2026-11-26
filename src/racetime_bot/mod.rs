@@ -31,38 +31,44 @@ pub(crate) mod report;
 
 pub(crate) const CATEGORY: &str = "ootr";
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum Error {
     #[error(transparent)] Auth(#[from] racetime::AuthError),
     #[error(transparent)] Cal(#[from] cal::Error),
-    #[error(transparent)] Discord(#[from] discord_bot::Error),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Discord(#[from] discord_bot::Error),
     #[error(transparent)] Draft(#[from] draft::Error),
     #[error(transparent)] Edit(#[from] racetime::EditError),
     #[error(transparent)] EventData(#[from] event::DataError),
-    #[error(transparent)] GoalFromStr(#[from] GoalFromStrError),
+    #[error(transparent)] #[is_network_error = false] GoalFromStr(#[from] GoalFromStrError),
     #[error(transparent)] Http(#[from] reqwest::Error),
-    #[error(transparent)] Json(#[from] serde_json::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] #[is_network_error = false] Json(#[from] serde_json::Error),
     #[error(transparent)] OotrWeb(#[from] ootr_web::Error),
-    #[error(transparent)] ParseInt(#[from] std::num::ParseIntError),
-    #[error(transparent)] PgInterval(#[from] PgIntervalDecodeError),
-    #[error(transparent)] Roll(#[from] RollError),
+    #[error(transparent)] #[is_network_error = false] ParseInt(#[from] std::num::ParseIntError),
+    #[error(transparent)] #[is_network_error = false] PgInterval(#[from] PgIntervalDecodeError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Roll(#[from] RollError),
     #[error(transparent)] ScrubsImport(#[from] scrubs::ImportError),
     #[error(transparent)] SeedData(#[from] seed::ExtraDataError),
     #[error(transparent)] Send(#[from] racetime::handler::SendError),
-    #[error(transparent)] Serenity(#[from] serenity::Error),
-    #[error(transparent)] Server(#[from] racetime::handler::ServerErrors),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Serenity(#[from] serenity::Error),
+    #[error(transparent)] #[is_network_error = false] Server(#[from] racetime::handler::ServerErrors),
     #[error(transparent)] SlugOpenSingleSettings(#[from] sco::SingleSettingsError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error(transparent)] StartGG(#[from] startgg::Error),
     #[error(transparent)] StartRace(#[from] racetime::StartError),
-    #[error(transparent)] Url(#[from] url::ParseError),
-    #[error(transparent)] Utf8(#[from] std::string::FromUtf8Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
+    #[error(transparent)] UserData(#[from] UserDataError),
+    #[error(transparent)] #[is_network_error = false] Utf8(#[from] std::string::FromUtf8Error),
     #[error("ExactlyOneError while formatting result of last async half")]
     ExactlyOne,
     #[error("missing field in GraphQL query response for set {0}")]
+    #[is_network_error = false]
     GraphQLQueryResponse(startgg::ID),
     #[error("missing TFB score")]
+    #[is_network_error = false]
     MissingTfbScore {
         room: Url,
         tfb_scores: HashMap<Entrant, tfb::Score>,
@@ -74,48 +80,29 @@ pub(crate) enum Error {
     ScrubsMonitor,
 }
 
-impl IsNetworkError for Error {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Auth(e) => e.is_network_error(),
-            Self::Cal(e) => e.is_network_error(),
-            Self::Discord(_) => false,
-            Self::Draft(e) => e.is_network_error(),
-            Self::Edit(e) => e.is_network_error(),
-            Self::EventData(_) => false,
-            Self::GoalFromStr(_) => false,
-            Self::Http(e) => e.is_network_error(),
-            Self::Json(_) => false,
-            Self::OotrWeb(e) => e.is_network_error(),
-            Self::ParseInt(_) => false,
-            Self::PgInterval(_) => false,
-            Self::Roll(_) => false, //TODO
-            Self::ScrubsImport(e) => e.is_network_error(),
-            Self::SeedData(e) => e.is_network_error(),
-            Self::Send(e) => e.is_network_error(),
-            Self::Serenity(_) => false,
-            Self::Server(_) => false,
-            Self::SlugOpenSingleSettings(e) => e.is_network_error(),
-            Self::Sql(_) => false,
-            Self::StartGG(e) => e.is_network_error(),
-            Self::StartRace(e) => e.is_network_error(),
-            Self::Url(_) => false,
-            Self::Utf8(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::ExactlyOne => false,
-            Self::GraphQLQueryResponse(_) => false,
-            Self::MissingTfbScore { .. } => false,
-            Self::NoSingleSettings => false,
-            Self::ScrubsMonitor => false,
-        }
-    }
+#[derive(Debug, thiserror::Error, IsNetworkError)]
+pub(crate) enum UserDataError {
+    #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
 }
 
-#[derive(Debug, thiserror::Error)]
+/// Returns `None` if the user data can't be accessed. This may be because the user ID does not exist, or because the user profile is not public, see https://github.com/racetimeGG/racetime-app/blob/5892f8f80eb1bd9619244becc48bbc4607b76844/racetime/models/user.py#L274-L296
+pub(crate) async fn user_data(http_client: &reqwest::Client, user_id: &str) -> Result<Option<UserProfile>, UserDataError> {
+    Ok(match http_client.get(format!("https://{}/user/{user_id}/data", racetime_host()))
+        .send().await?
+        .detailed_error_for_status().await
+    {
+        Ok(response) => Some(response.json_with_text_in_error().await?),
+        Err(wheel::traits::ResponseStatusError { inner, .. }) if inner.status() == Some(StatusCode::NOT_FOUND) => None,
+        Err(e) => return Err(e.into()),
+    })
+}
+
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum ParseUserError {
-    #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
+    #[error(transparent)] UserData(#[from] UserDataError),
     #[error("this seems to be neither a URL, nor a racetime.gg user ID, nor a Mido's House user ID")]
     Format,
     #[error("there is no racetime.gg user with this ID (error 404)")]
@@ -128,34 +115,6 @@ pub(crate) enum ParseUserError {
     MidosHouseUserNoRacetime,
     #[error("there is no racetime.gg user with this URL (error 404)")]
     UrlNotFound,
-}
-
-impl IsNetworkError for ParseUserError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Reqwest(e) => e.is_network_error(),
-            Self::Sql(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::Format => false,
-            Self::IdNotFound => false,
-            Self::InvalidUrl => false,
-            Self::MidosHouseId => false,
-            Self::MidosHouseUserNoRacetime => false,
-            Self::UrlNotFound => false,
-        }
-    }
-}
-
-/// Returns `None` if the user data can't be accessed. This may be because the user ID does not exist, or because the user profile is not public, see https://github.com/racetimeGG/racetime-app/blob/5892f8f80eb1bd9619244becc48bbc4607b76844/racetime/models/user.py#L274-L296
-pub(crate) async fn user_data(http_client: &reqwest::Client, user_id: &str) -> wheel::Result<Option<UserProfile>> {
-    match http_client.get(format!("https://{}/user/{user_id}/data", racetime_host()))
-        .send().await?
-        .detailed_error_for_status().await
-    {
-        Ok(response) => response.json_with_text_in_error().await.map(Some),
-        Err(wheel::Error::ResponseStatus { inner, .. }) if inner.status() == Some(StatusCode::NOT_FOUND) => Ok(None),
-        Err(e) => Err(e),
-    }
 }
 
 pub(crate) async fn parse_user(transaction: &mut Transaction<'_, Postgres>, http_client: &reqwest::Client, id_or_url: &str) -> Result<String, ParseUserError> {
@@ -2259,7 +2218,7 @@ impl GlobalState {
                         last_error = Some(String::from_utf8_lossy(&output.stderr).into_owned());
                         continue
                     }
-                    _ => return Err(RollError::Wheel(wheel::Error::CommandExit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output })),
+                    _ => return Err(RollError::Process(wheel::process::Error::Exit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output })),
                 }
                 if let Some(web_version) = web_version.clone() {
                     #[derive(Deserialize)]
@@ -2393,7 +2352,7 @@ impl GlobalState {
                             last_error: Some(generation_error),
                         }),
                     },
-                    Err(ref e @ wheel::Error::ResponseStatus { ref inner, .. }) if (attempts < 3 || delay_until.is_some_and(|delay_until| Timestamp::now() < delay_until)) && inner.status().is_some_and(|status| status.is_server_error()) => {
+                    Err(ref e @ wheel::traits::ResponseStatusError { ref inner, .. }) if (attempts < 3 || delay_until.is_some_and(|delay_until| Timestamp::now() < delay_until)) && inner.status().is_some_and(|status| status.is_server_error()) => {
                         let retry_in = Duration::from_secs(2u64.pow(attempts.min(6).into()));
                         eprintln!("error response from triforceblitz.com, retrying in {}: {e}", unparse_duration(retry_in));
                         eprintln!("debug info: {e:?}");
@@ -2567,19 +2526,23 @@ pub(crate) async fn roll_seed_locally(global: &GlobalState, delay_until: Option<
 pub(crate) enum RollError {
     #[error(transparent)] Clone(#[from] rando::CloneError),
     #[error(transparent)] Dir(#[from] rando::DirError),
+    #[error(transparent)] FsJson(#[from] fs::JsonError),
     #[error(transparent)] Git(#[from] gix::Error),
     #[error(transparent)] GitValidateRefName(#[from] gix::validate::reference::name::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error(transparent)] Json(#[from] serde_json::Error),
     #[error(transparent)] OotrWeb(#[from] ootr_web::Error),
     #[error(transparent)] ParseInt(#[from] std::num::ParseIntError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[cfg(unix)] #[error(transparent)] RaceTime(#[from] Box<Error>),
     #[error(transparent)] RandoVersion(#[from] rando::VersionParseError),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error(transparent)] RslScriptPath(#[from] rsl::ScriptPathError),
     #[cfg(unix)] #[error(transparent)] Sql(#[from] sqlx::Error),
     #[error(transparent)] Url(#[from] url::ParseError),
     #[error(transparent)] Utf8(#[from] std::string::FromUtf8Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error("{display}")]
     Cloned {
         debug: String,
@@ -5838,11 +5801,11 @@ impl RaceHandler<GlobalState> for Handler {
 }
 
 pub(crate) async fn create_room(transaction: &mut Transaction<'_, Postgres>, global: &Arc<GlobalState>, host_info: &racetime::HostInfo, cal_event: &mut cal::Event, event: &event::Data<'_>, reason: impl fmt::Display) -> Result<Option<(bool, String, Option<CreateAllowedMentions>)>, Error> {
-    println!("creating room for {}, reason: {reason}", {
+    println!("creating room for {} (ID: {}, source: {:?}), reason: {reason}", {
         let mut msg_builder = MessageBuilder::default();
         cal_event.format_discord(&mut *transaction, None, English, &mut msg_builder).await?;
         msg_builder.build()
-    }); //DEBUG investigating duplicate rooms being created for some league/10 races
+    }, cal_event.race.id, cal_event.race.source); //DEBUG investigating duplicate rooms being created for some league/10 races
     let room_url = match cal_event.should_create_room(&mut *transaction, event).await? {
         RaceHandleMode::None => {
             if let Some(start) = cal_event.start() && let Some(end) = cal_event.end_mut() {
@@ -6398,8 +6361,8 @@ async fn create_rooms(global: Arc<GlobalState>, mut shutdown: rocket::Shutdown) 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum HandleRoomsError {
     #[error(transparent)] Auth(#[from] racetime::AuthError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Run(#[from] racetime::bot::RunError<Error>),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
 }
 
 async fn handle_rooms(global: Arc<GlobalState>, shutdown: rocket::Shutdown) -> Result<(), HandleRoomsError> {

@@ -334,7 +334,14 @@ impl Restream {
 
 type OnlineSchedule = Vec<Restream>;
 
-pub(crate) async fn online_schedule(http_client: &reqwest::Client, event_slug: &str) -> wheel::Result<OnlineSchedule> {
+#[derive(Debug, thiserror::Error, IsNetworkError)]
+pub(crate) enum OnlineScheduleError {
+    #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+}
+
+pub(crate) async fn online_schedule(http_client: &reqwest::Client, event_slug: &str) -> Result<OnlineSchedule, OnlineScheduleError> {
     let now = Timestamp::now();
     lock!(cache = ONLINE_CACHE; {
         let (ref mut next_request, ref mut cache) = *cache;
@@ -500,7 +507,14 @@ pub(crate) struct User {
 
 type InPersonSchedule = Vec<InPersonMatch>;
 
-pub(crate) async fn in_person_schedule(global: &GlobalState, tournament_id: i64) -> wheel::Result<InPersonSchedule> {
+#[derive(Debug, thiserror::Error, IsNetworkError)]
+pub(crate) enum InPersonScheduleError {
+    #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+}
+
+pub(crate) async fn in_person_schedule(global: &GlobalState, tournament_id: i64) -> Result<InPersonSchedule, InPersonScheduleError> {
     lock!(cache = IN_PERSON_CACHE; {
         let (ref mut next_request, ref mut cache) = *cache;
         if *next_request <= Instant::now() {

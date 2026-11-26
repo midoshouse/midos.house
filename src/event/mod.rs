@@ -219,11 +219,12 @@ pub(crate) struct Data<'a> {
     pub(crate) listed: bool,
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
+#[rocket_util(is_network_error)]
 pub(crate) enum DataError {
-    #[error(transparent)] PgInterval(#[from] PgIntervalDecodeError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Url(#[from] url::ParseError),
+    #[error(transparent)] #[is_network_error = false] PgInterval(#[from] PgIntervalDecodeError),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
     #[error("no event with this series and identifier")]
     Missing,
     #[error("team with nonexistent user")]
@@ -332,7 +333,7 @@ impl<'a> Data<'a> {
     }
 
     /// Weights for chest appearances in Mido's house in this event, generated using <https://github.com/fenhl/ootrstats>
-    pub(crate) async fn chests(&self) -> wheel::Result<ChestAppearances> {
+    pub(crate) async fn chests(&self) -> Result<ChestAppearances, wheel::process::Error> {
         macro_rules! from_file {
             ($path:literal) => {{
                 static WEIGHTS: LazyLock<Vec<(ChestAppearances, usize)>> = LazyLock::new(|| serde_json::from_str(include_str!($path)).expect("failed to parse chest weights"));
@@ -765,7 +766,7 @@ impl<'a> Data<'a> {
                 match output.status.code() {
                     Some(0) => {}
                     Some(2) => return Err(racetime_bot::RollError::Retries { ctx: "in RSL script for single_settings", num_retries: 1, last_error: Some(String::from_utf8_lossy(&output.stderr).into_owned()) }),
-                    _ => return Err(racetime_bot::RollError::Wheel(wheel::Error::CommandExit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output })),
+                    _ => return Err(racetime_bot::RollError::Process(wheel::process::Error::Exit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output })),
                 }
                 let plando_filename = BufRead::lines(&*output.stdout)
                     .filter_map_ok(|line| Some(regex_captures!("^Plando File: (.+)$", &line)?.1.to_owned()))
@@ -1103,25 +1104,30 @@ pub(crate) enum Tab {
     Configure,
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
 #[rocket_util(is_network_error)] //TODO different status codes (e.g. GatewayTimeout for timeout errors)?
 pub(crate) enum Error {
     #[error(transparent)] Calendar(#[from] cal::Error),
     #[error(transparent)] Data(#[from] DataError),
-    #[error(transparent)] Discord(#[from] discord_bot::Error),
-    #[error(transparent)] Json(#[from] serde_json::Error),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Discord(#[from] discord_bot::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] #[is_network_error = false] Json(#[from] serde_json::Error),
     #[error(transparent)] OotrWeb(#[from] ootr_web::Error),
     #[error(transparent)] Page(#[from] PageError),
-    #[error(transparent)] PgInterval(#[from] PgIntervalDecodeError),
+    #[error(transparent)] ParseUser(#[from] racetime_bot::ParseUserError),
+    #[error(transparent)] #[is_network_error = false] PgInterval(#[from] PgIntervalDecodeError),
     #[error(transparent)] PracticeFavicon(#[from] PracticeFaviconError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] RaceTime(#[from] racetime_bot::Error),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Roll(#[from] racetime_bot::RollError),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Roll(#[from] racetime_bot::RollError),
     #[error(transparent)] SeedData(#[from] seed::ExtraDataError),
-    #[error(transparent)] Serenity(#[from] serenity::Error),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Url(#[from] url::ParseError),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Serenity(#[from] serenity::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
     #[error("ExactlyOneError while formatting result of last async half")]
     ExactlyOne,
     #[error("attempted to update non-SpeedGaming race with data from SpeedGaming backend")]
@@ -1138,41 +1144,15 @@ impl<E: Into<Error>> From<E> for StatusOrError<Error> {
     }
 }
 
-impl IsNetworkError for Error {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Calendar(e) => e.is_network_error(),
-            Self::Data(_) => false,
-            Self::Discord(_) => false,
-            Self::Json(_) => false,
-            Self::OotrWeb(e) => e.is_network_error(),
-            Self::Page(e) => e.is_network_error(),
-            Self::PgInterval(_) => false,
-            Self::PracticeFavicon(e) => e.is_network_error(),
-            Self::RaceTime(e) => e.is_network_error(),
-            Self::Reqwest(e) => e.is_network_error(),
-            Self::Roll(_) => false, //TODO
-            Self::SeedData(e) => e.is_network_error(),
-            Self::Serenity(_) => false,
-            Self::Sql(_) => false,
-            Self::Url(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::ExactlyOne => false,
-            Self::NonSpeedGamingRace => false,
-            Self::OrganizerUserData => false,
-            Self::RestreamCoordinatorUserData => false,
-        }
-    }
-}
-
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
+#[rocket_util(is_network_error)]
 pub(crate) enum InfoError {
     #[error(transparent)] Data(#[from] DataError),
     #[error(transparent)] Event(#[from] Error),
     #[error(transparent)] Page(#[from] PageError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] SeedData(#[from] seed::ExtraDataError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
 }
 
 impl<E: Into<InfoError>> From<E> for StatusOrError<InfoError> {
@@ -1811,8 +1791,8 @@ pub(crate) enum FindTeamError {
     #[error(transparent)] Data(#[from] DataError),
     #[error(transparent)] Event(#[from] Error),
     #[error(transparent)] Page(#[from] PageError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error("unknown user")]
     UnknownUser,
 }
@@ -2732,53 +2712,34 @@ pub(crate) enum PracticeSeedKind {
     RandomAdvanced,
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
 #[rocket_util(is_network_error)] //TODO different status codes (e.g. GatewayTimeout for timeout errors)?
 pub(crate) enum PracticeError {
     #[error(transparent)] Data(#[from] DataError),
     #[error(transparent)] Draft(#[from] draft::Error),
     #[error(transparent)] Event(#[from] Error),
+    #[error(transparent)] FsJson(#[from] fs::JsonError),
     #[error(transparent)] Http(#[from] reqwest::Error),
-    #[error(transparent)] Json(#[from] serde_json::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] #[is_network_error = false] Json(#[from] serde_json::Error),
     #[error(transparent)] OotrWeb(#[from] ootr_web::Error),
     #[error(transparent)] Page(#[from] PageError),
-    #[error(transparent)] ParseInt(#[from] std::num::ParseIntError),
-    #[error(transparent)] RandoVersion(#[from] ootr_utils::VersionParseError),
-    #[error(transparent)] Roll(#[from] racetime_bot::RollError),
+    #[error(transparent)] #[is_network_error = false] ParseInt(#[from] std::num::ParseIntError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
+    #[error(transparent)] #[is_network_error = false] RandoVersion(#[from] ootr_utils::VersionParseError),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Roll(#[from] racetime_bot::RollError),
     #[error(transparent)] RslScriptPath(#[from] rsl::ScriptPathError),
     #[error(transparent)] SlugOpenSingleSettings(#[from] sco::SingleSettingsError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Url(#[from] url::ParseError),
-    #[error(transparent)] Utf8(#[from] std::string::FromUtf8Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Url(#[from] url::ParseError),
+    #[error(transparent)] #[is_network_error = false] Utf8(#[from] std::string::FromUtf8Error),
 }
 
 impl<E: Into<PracticeError>> From<E> for StatusOrError<PracticeError> {
     fn from(e: E) -> Self {
         Self::Err(e.into())
-    }
-}
-
-impl IsNetworkError for PracticeError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Data(_) => false,
-            Self::Draft(e) => e.is_network_error(),
-            Self::Event(e) => e.is_network_error(),
-            Self::Http(e) => e.is_network_error(),
-            Self::Json(_) => false,
-            Self::OotrWeb(e) => e.is_network_error(),
-            Self::Page(e) => e.is_network_error(),
-            Self::ParseInt(_) => false,
-            Self::RandoVersion(_) => false,
-            Self::Roll(_) => false, //TODO
-            Self::RslScriptPath(_) => false,
-            Self::SlugOpenSingleSettings(e) => e.is_network_error(),
-            Self::Sql(_) => false,
-            Self::Url(_) => false,
-            Self::Utf8(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-        }
     }
 }
 
@@ -2933,7 +2894,7 @@ pub(crate) async fn practice_seed_post(global: &GlobalState, me: Option<User>, u
                         match output.status.code() {
                             Some(0) => {}
                             Some(2) => return Err(racetime_bot::RollError::Retries { ctx: "in RSL script for practice_seed_post", num_retries: 1, last_error: Some(String::from_utf8_lossy(&output.stderr).into_owned()) }.into()),
-                            _ => return Err(wheel::Error::CommandExit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output }.into()),
+                            _ => return Err(wheel::process::Error::Exit { name: Cow::Borrowed("RandomSettingsGenerator.py"), output }.into()),
                         }
                         let plando_filename = BufRead::lines(&*output.stdout)
                             .filter_map_ok(|line| Some(regex_captures!("^Plando File: (.+)$", &line)?.1.to_owned()))

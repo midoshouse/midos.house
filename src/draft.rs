@@ -13,29 +13,16 @@ use {
     },
 };
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum Error {
     #[error(transparent)] Event(#[from] event::DataError),
+    #[error(transparent)] Json(#[from] fs::JsonError),
     #[error(transparent)] RslScriptPath(#[from] rsl::ScriptPathError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error("unexpected type of `extra_` option in RSL override")]
     RslExtraType,
     #[error("unexpected type of `remove_` option in RSL override")]
     RslRemoveType,
-}
-
-impl IsNetworkError for Error {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Event(_) => false,
-            Self::RslScriptPath(_) => false,
-            Self::Sql(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::RslExtraType => false,
-            Self::RslRemoveType => false,
-        }
-    }
 }
 
 pub(crate) type Picks = HashMap<Cow<'static, str>, Cow<'static, str>>;

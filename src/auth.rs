@@ -35,11 +35,12 @@ pub(crate) enum StartGG {}
 pub(crate) enum UserFromRequestError {
     #[error(transparent)] OAuth(#[from] rocket_oauth2::Error),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error(transparent)] Sql(#[from] sqlx::Error),
     #[error(transparent)] StartGG(#[from] startgg::Error),
     #[error(transparent)] Time(#[from] rocket::time::error::ConversionRange),
     #[error(transparent)] TryFromInt(#[from] std::num::TryFromIntError),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error("neither racetime_token cookie nor discord_token cookie present")]
     Cookie,
     #[error("missing database connection")]

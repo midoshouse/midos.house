@@ -166,9 +166,11 @@ pub(crate) struct User {
 
 #[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum ImportError {
-    #[error(transparent)] Calendar(#[from] cal::Error),
+    #[error(transparent)] Cal(#[from] cal::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
     #[error("HTTP error{}: {}", if let Some(url) = .0.url() { format!(" at {url}") } else { String::default() }, .0)]
     Http(#[from] reqwest::Error),
     #[error("no such racetime.gg user ID: {0}")]

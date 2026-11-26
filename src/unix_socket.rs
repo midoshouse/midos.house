@@ -92,7 +92,7 @@ pub(crate) enum ClientMessage {
     },
 }
 
-pub(crate) async fn listen(mut shutdown: rocket::Shutdown, global: Arc<GlobalState>) -> wheel::Result<()> {
+pub(crate) async fn listen(mut shutdown: rocket::Shutdown, global: Arc<GlobalState>) -> wheel::io::Result {
     fs::remove_file(PATH).await.missing_ok()?;
     let listener = UnixListener::bind(PATH).at(PATH)?;
     loop {

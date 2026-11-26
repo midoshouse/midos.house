@@ -23,7 +23,8 @@ where T::Variables: Send + Sync, T::ResponseData: Send + Sync {
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error("{} GraphQL errors", .0.len())]
     GraphQL(Vec<graphql_client::Error>),
     #[error("GraphQL response returned neither `data` nor `errors`")]
@@ -36,7 +37,8 @@ impl IsNetworkError for Error {
     fn is_network_error(&self) -> bool {
         match self {
             Self::Reqwest(e) => e.is_network_error(),
-            Self::Wheel(e) => e.is_network_error(),
+            Self::ResponseJson(e) => e.is_network_error(),
+            Self::ResponseStatus(e) => e.is_network_error(),
             Self::GraphQL(errors) => errors.iter().all(|graphql_client::Error { message, .. }| message == "An unknown error has occurred"),
             Self::NoDataNoErrors | Self::NoQueryMatch(_) => false,
         }

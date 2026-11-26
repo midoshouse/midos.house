@@ -22,27 +22,19 @@ const RATE_LIMIT: Duration = Duration::from_secs(1);
 
 static CACHE: LazyLock<Mutex<(Instant, HashMap<(String, String), (Instant, Vec<Vec<String>>)>)>> = LazyLock::new(|| Mutex::new((Instant::now() + RATE_LIMIT, HashMap::default())));
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 enum UncachedError {
-    #[error(transparent)] OAuth(#[from] yup_oauth2::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] #[is_network_error = false] OAuth(#[from] yup_oauth2::Error),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error("empty token is not valid")]
+    #[is_network_error = false]
     EmptyToken,
     #[error("OAuth token is expired")]
+    #[is_network_error = false]
     TokenExpired,
-}
-
-impl IsNetworkError for UncachedError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::OAuth(_) => false,
-            Self::Reqwest(e) => e.is_network_error(),
-            Self::Wheel(e) => e.is_network_error(),
-            Self::EmptyToken => false,
-            Self::TokenExpired => false,
-        }
-    }
 }
 
 #[derive(Debug, thiserror::Error)]

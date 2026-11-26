@@ -154,7 +154,8 @@ enum Error {
     #[error(transparent)] Base64(#[from] base64::DecodeError),
     #[error(transparent)] Config(#[from] config::Error),
     #[error(transparent)] DiscordCleanup(#[from] discord_bot::CleanupError),
-    #[cfg(unix)] #[error(transparent)] Io(#[from] io::Error),
+    #[cfg(unix)] #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] RaceTime(#[from] racetime_bot::MainError),
     #[cfg(unix)] #[error(transparent)] Read(#[from] async_proto::ReadError),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
@@ -162,7 +163,6 @@ enum Error {
     #[error(transparent)] Serenity(#[from] serenity::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
     #[error(transparent)] Task(#[from] tokio::task::JoinError),
-    #[cfg(unix)] #[error(transparent)] Wheel(#[from] wheel::Error),
     #[cfg(unix)] #[error(transparent)] Write(#[from] async_proto::WriteError),
 }
 
@@ -177,52 +177,52 @@ async fn main(Args { port, subcommand }: Args) -> Result<bool, Error> {
     }
     let _ = rustls::crypto::ring::default_provider().install_default();
     if let Some(subcommand) = subcommand {
-        #[cfg(unix)] let mut sock = UnixStream::connect(unix_socket::PATH).await?;
+        #[cfg(unix)] let mut sock = UnixStream::connect(unix_socket::PATH).await.at_unknown()?;
         #[cfg(unix)] subcommand.write(&mut sock).await?;
         match subcommand {
             #[cfg(unix)] Subcommand::PrepareStop { async_proto: false, .. } => {
                 while let Some(update) = Option::<PrepareStopUpdate>::read(&mut sock).await? {
-                    println!("{} preparing to stop Mido's House: {update}", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                    println!("{} preparing to stop Mido's House: {update}", Timestamp::now().strftime("%F %T"));
                 }
-                println!("{} preparing to stop Mido's House: done", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} preparing to stop Mido's House: done", Timestamp::now().strftime("%F %T"));
             }
             #[cfg(unix)] Subcommand::PrepareStop { async_proto: true, .. } => {
                 let mut stdout = stdout();
                 while let Some(update) = Option::<PrepareStopUpdate>::read(&mut sock).await? {
                     update.write(&mut stdout).await?;
-                    stdout.flush().await?;
+                    stdout.flush().await.at_stdout()?;
                 }
             }
             #[cfg(unix)] Subcommand::Roll { .. } | Subcommand::RollRsl { .. } | Subcommand::Seed { .. } => while let Some(update) = Option::<SeedRollUpdate>::read(&mut sock).await? {
-                println!("{} {update:#?}", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} {update:#?}", Timestamp::now().strftime("%F %T"));
             },
             #[cfg(unix)] Subcommand::UpdateRegionalVc { .. } => {
-                println!("{} Mido's House: updating regional voice chat", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} Mido's House: updating regional voice chat", Timestamp::now().strftime("%F %T"));
                 u8::read(&mut sock).await?;
-                println!("{} Mido's House: done updating regional voice chat", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} Mido's House: done updating regional voice chat", Timestamp::now().strftime("%F %T"));
             }
             #[cfg(unix)] Subcommand::CheckEosmwAccess { .. } => {
-                println!("{} Mido's House: checking end-of-season multiworld access", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} Mido's House: checking end-of-season multiworld access", Timestamp::now().strftime("%F %T"));
                 let authorized = bool::read(&mut sock).await?;
-                println!("{} Mido's House: done checking end-of-season multiworld access", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} Mido's House: done checking end-of-season multiworld access", Timestamp::now().strftime("%F %T"));
                 return Ok(authorized)
             }
             #[cfg(unix)] Subcommand::DebugSpeedGamingMatch { .. } => {
-                println!("{} Mido's House: debugging SpeedGaming match", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
-                println!("{} {}", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"), String::read(&mut sock).await?);
+                println!("{} Mido's House: debugging SpeedGaming match", Timestamp::now().strftime("%F %T"));
+                println!("{} {}", Timestamp::now().strftime("%F %T"), String::read(&mut sock).await?);
             }
             #[cfg(unix)] Subcommand::FollowSubsystemStatus { async_proto: false, .. } => {
                 eprintln!("waiting for subsystem state updates");
                 while let Some(SubsystemStatusUpdate { subsystem, status }) = Option::read(&mut sock).await? {
-                    println!("{} status of Mido's House subsystem “{subsystem}” changed to {status:?}", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                    println!("{} status of Mido's House subsystem “{subsystem}” changed to {status:?}", Timestamp::now().strftime("%F %T"));
                 }
-                println!("{} preparing to stop Mido's House: done", Timestamp::now().strftime("%Y-%m-%d %H:%M:%S"));
+                println!("{} preparing to stop Mido's House: done", Timestamp::now().strftime("%F %T"));
             }
             #[cfg(unix)] Subcommand::FollowSubsystemStatus { async_proto: true, .. } => {
                 let mut stdout = stdout();
                 while let Some(update) = Option::<SubsystemStatusUpdate>::read(&mut sock).await? {
                     update.write(&mut stdout).await?;
-                    stdout.flush().await?;
+                    stdout.flush().await.at_stdout()?;
                 }
             }
         }

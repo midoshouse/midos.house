@@ -159,27 +159,17 @@ impl FromStr for Format {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum SingleSettingsError {
-    #[error(transparent)] Clone(#[from] ootr_utils::CloneError),
-    #[error(transparent)] Dir(#[from] ootr_utils::DirError),
-    #[error(transparent)] Http(#[from] reqwest::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] #[is_network_error = false] /*TODO*/ Clone(#[from] ootr_utils::CloneError),
+    #[error(transparent)] #[is_network_error = false] Dir(#[from] ootr_utils::DirError),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] Json(#[from] fs::JsonError),
+    #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error("failed to parse Bingosync index page")]
     BingoIndex,
     #[error("the settings preset {1:?} for SlugCentral Open format {0:?} is not available on the dev-fenhl branch of the randomizer")]
+    #[is_network_error = false]
     MissingPreset(Format, &'static str),
-}
-
-impl IsNetworkError for SingleSettingsError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Clone(_) => false, //TODO implement IsNetworkError for ootr_utils::CloneError
-            Self::Dir(_) => false,
-            Self::Http(e) => e.is_network_error(),
-            Self::Wheel(e) => e.is_network_error(),
-            Self::BingoIndex => false,
-            Self::MissingPreset(_, _) => false,
-        }
-    }
 }

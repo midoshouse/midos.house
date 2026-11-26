@@ -109,7 +109,7 @@ pub(crate) struct Schedule {
 }
 
 fn deserialize_datetime<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Timestamp, D::Error> {
-    Ok(civil::DateTime::strptime("%Y-%m-%d %H:%M", <&str>::deserialize(deserializer)?).map_err(D::Error::custom)?.to_zoned_datetime(TimeZone::UTC).map_err(D::Error::custom)?.into())
+    Ok(civil::DateTime::strptime("%F %H:%M", <&str>::deserialize(deserializer)?).map_err(D::Error::custom)?.to_zoned_datetime(TimeZone::UTC).map_err(D::Error::custom)?.into())
 }
 
 #[derive(Deserialize)]
@@ -137,7 +137,7 @@ pub(crate) struct User {
 }
 
 impl User {
-    pub(crate) async fn racetime_id(&self, http_client: &reqwest::Client) -> wheel::Result<Option<String>> {
+    pub(crate) async fn racetime_id(&self, http_client: &reqwest::Client) -> Result<Option<String>, racetime_bot::UserDataError> {
         let url_part = self.racetime_url.as_deref().and_then(|url| {
             let (_, id) = regex_captures!("^https://racetime.gg/user/([0-9A-Za-z]+)(?:/.*)?$", url)?;
             Some(id.to_owned())
@@ -149,7 +149,7 @@ impl User {
         })
     }
 
-    pub(crate) async fn into_entrant(self, http_client: &reqwest::Client) -> wheel::Result<Entrant> {
+    pub(crate) async fn into_entrant(self, http_client: &reqwest::Client) -> Result<Entrant, racetime_bot::UserDataError> {
         Ok(if let Some(id) = self.discord_id {
             Entrant::Discord {
                 racetime_id: self.racetime_id(http_client).await?,

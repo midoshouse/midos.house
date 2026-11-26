@@ -54,8 +54,8 @@ pub(crate) enum Error {
     #[error(transparent)] Get(#[from] GetError),
     #[error(transparent)] IntoHtml(#[from] IntoHtmlError),
     #[error(transparent)] Page(#[from] PageError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
 }
 
 #[derive(sqlx::Type)]

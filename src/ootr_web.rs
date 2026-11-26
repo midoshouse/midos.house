@@ -33,11 +33,13 @@ const KNOWN_GOOD_RSL_VERSIONS: [ootr_utils::Version; 2] = [
 
 const MULTIWORLD_RATE_LIMIT: Duration = Duration::from_secs(20);
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
 pub(crate) enum Error {
-    #[error(transparent)] HeaderToStr(#[from] reqwest::header::ToStrError),
+    #[error(transparent)] #[is_network_error = false] HeaderToStr(#[from] reqwest::header::ToStrError),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] ResponseJson(#[from] wheel::traits::ResponseJsonError),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error("there is nothing waiting for this seed anymore")]
     ChannelClosed,
     #[error("ootrandomizer.com API did not respond with expected patch file header")]
@@ -45,33 +47,20 @@ pub(crate) enum Error {
     #[error("attempted to roll a random settings seed on web, but this branch isn't available with hidden settings on web")]
     RandomSettings,
     #[error("max retries exceeded")]
+    #[is_network_error = false]
     Retries {
         ctx: &'static str,
         num_retries: u8,
         last_error: Option<String>,
     },
     #[error("seed status API endpoint returned unknown value {0}")]
+    #[is_network_error = false]
     UnexpectedSeedStatus(u8),
 }
 
 impl From<mpsc::error::SendError<SeedRollUpdate>> for Error {
     fn from(_: mpsc::error::SendError<SeedRollUpdate>) -> Self {
         Self::ChannelClosed
-    }
-}
-
-impl IsNetworkError for Error {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::HeaderToStr(_) => false,
-            Self::Reqwest(e) => e.is_network_error(),
-            Self::Wheel(e) => e.is_network_error(),
-            Self::ChannelClosed => false,
-            Self::PatchPathHeader => false,
-            Self::RandomSettings => false,
-            Self::Retries { .. } => false,
-            Self::UnexpectedSeedStatus(_) => false,
-        }
     }
 }
 

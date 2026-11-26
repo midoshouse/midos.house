@@ -259,7 +259,7 @@ pub(crate) async fn install_macos(global: &GlobalState, me: Option<User>, uri: O
     }).await
 }
 
-pub(crate) async fn create_room(mw_room_name: &str, [hash1, hash2, hash3, hash4, hash5]: [HashIcon; 5], member_ids: impl IntoIterator<Item = Id<Users>>, tracker_room_name: Option<&str>) -> wheel::Result {
+pub(crate) async fn create_room(mw_room_name: &str, [hash1, hash2, hash3, hash4, hash5]: [HashIcon; 5], member_ids: impl IntoIterator<Item = Id<Users>>, tracker_room_name: Option<&str>) -> Result<(), wheel::process::Error> {
     let mut cmd = Command::new("/usr/local/share/midos-house/bin/ootrmwd");
     cmd.arg("create-tournament-room");
     cmd.arg(mw_room_name);

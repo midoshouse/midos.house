@@ -125,33 +125,21 @@ impl PageStyle {
     }
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
 pub(crate) enum PageError {
     #[error(transparent)] Event(#[from] event::DataError),
     #[error(transparent)] NotificationGet(#[from] notification::GetError),
     #[error(transparent)] NotificationHtml(#[from] notification::IntoHtmlError),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error("missing user data for credited user")]
+    #[is_network_error = false]
     UserData(Id<Users>),
 }
 
 impl<E: Into<PageError>> From<E> for StatusOrError<PageError> {
     fn from(e: E) -> Self {
         Self::Err(e.into())
-    }
-}
-
-impl IsNetworkError for PageError {
-    fn is_network_error(&self) -> bool {
-        match self {
-            Self::Event(_) => false,
-            Self::NotificationGet(e) => e.is_network_error(),
-            Self::NotificationHtml(e) => e.is_network_error(),
-            Self::Sql(_) => false,
-            Self::Wheel(e) => e.is_network_error(),
-            Self::UserData(_) => false,
-        }
     }
 }
 

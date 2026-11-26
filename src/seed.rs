@@ -282,10 +282,10 @@ impl Data {
 
 #[derive(Debug, thiserror::Error, IsNetworkError)]
 pub(crate) enum ExtraDataError {
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error(transparent)] #[is_network_error = false] Json(#[from] serde_json::Error),
     #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error(transparent)] #[is_network_error = false] Utf8(#[from] std::string::FromUtf8Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
 }
 
 pub(crate) struct ExtraData {
@@ -305,7 +305,7 @@ enum SpoilerStatus {
     NotFound,
 }
 
-pub(crate) async fn save_spoiler_buf(file_stem: &str, mut spoiler_log: impl AsyncBufRead + Unpin) -> wheel::Result {
+pub(crate) async fn save_spoiler_buf(file_stem: &str, mut spoiler_log: impl AsyncBufRead + Unpin) -> wheel::io::Result {
     let unlocked_spoiler_log_path = Path::new(DIR).join(format!("{file_stem}_Spoiler.json.zst"));
     let mut writer = ZstdEncoder::with_quality(File::create_new(&unlocked_spoiler_log_path).await?, COMPRESSION_LEVEL);
     io::copy_buf(
@@ -317,7 +317,7 @@ pub(crate) async fn save_spoiler_buf(file_stem: &str, mut spoiler_log: impl Asyn
     Ok(())
 }
 
-pub(crate) async fn publish_spoiler(file_stem: &str, locked_spoiler_log_path: impl AsRef<Path>) -> wheel::Result {
+pub(crate) async fn publish_spoiler(file_stem: &str, locked_spoiler_log_path: impl AsRef<Path>) -> wheel::io::Result {
     let locked_spoiler_log_path = locked_spoiler_log_path.as_ref();
     let unlocked_spoiler_log_path = Path::new(DIR).join(format!("{file_stem}_Spoiler.json.zst"));
     let mut writer = ZstdEncoder::with_quality(File::create_new(&unlocked_spoiler_log_path).await?, COMPRESSION_LEVEL);
@@ -551,10 +551,12 @@ pub(crate) enum GetResponse {
 #[derive(Debug, thiserror::Error, rocket_util::Error)]
 pub(crate) enum GetError {
     #[error(transparent)] ExtraData(#[from] ExtraDataError),
+    #[error(transparent)] FsJson(#[from] fs::JsonError),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error(transparent)] Json(#[from] serde_json::Error),
     #[error(transparent)] Page(#[from] PageError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error("unsupported user message for progression spoiler")]
     UnknownProgressionSpoilerFormat,
 }
@@ -576,7 +578,7 @@ pub(crate) async fn get(global: &GlobalState, me: Option<User>, uri: Origin<'_>,
                 inner: match NamedFile::open(&path).await {
                     Ok(file) => file,
                     Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(StatusOrError::Status(Status::NotFound)),
-                    Err(e) => return Err(e).at(path).map_err(|e| StatusOrError::Err(GetError::Wheel(e))),
+                    Err(e) => return Err(e).at(path).map_err(|e| StatusOrError::Err(GetError::Io(e))),
                 },
                 content_disposition: Header::new(CONTENT_DISPOSITION.as_str(), "attachment"),
             }
@@ -616,7 +618,7 @@ pub(crate) async fn get(global: &GlobalState, me: Option<User>, uri: Origin<'_>,
             };
             let spoiler = match spoiler {
                 Ok(spoiler) => spoiler,
-                Err(GetError::Wheel(wheel::Error::Io { inner, .. })) if inner.kind() == io::ErrorKind::NotFound => return Err(StatusOrError::Status(Status::NotFound)),
+                Err(GetError::Io(wheel::io::Error { inner, .. })) if inner.kind() == io::ErrorKind::NotFound => return Err(StatusOrError::Status(Status::NotFound)),
                 Err(e) => return Err(e.into()),
             };
             GetResponse::Spoiler {
@@ -659,9 +661,9 @@ pub(crate) async fn get(global: &GlobalState, me: Option<User>, uri: Origin<'_>,
                         decompressed_spoiler
                     }
                 }
-                Err(wheel::Error::Io { inner, .. }) if inner.kind() == io::ErrorKind::NotFound => match fs::read(spoiler_path).await {
+                Err(wheel::io::Error { inner, .. }) if inner.kind() == io::ErrorKind::NotFound => match fs::read(spoiler_path).await {
                     Ok(spoiler) => spoiler,
-                    Err(wheel::Error::Io { inner, .. }) if inner.kind() == io::ErrorKind::NotFound => return Err(StatusOrError::Status(Status::NotFound)),
+                    Err(wheel::io::Error { inner, .. }) if inner.kind() == io::ErrorKind::NotFound => return Err(StatusOrError::Status(Status::NotFound)),
                     Err(e) => return Err(e.into()),
                 },
                 Err(e) => return Err(e.into()),

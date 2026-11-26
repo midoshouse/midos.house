@@ -900,8 +900,8 @@ pub(crate) enum Error {
     #[error(transparent)] Event(#[from] event::Error),
     #[error(transparent)] Page(#[from] PageError),
     #[error(transparent)] PgInterval(#[from] PgIntervalDecodeError),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error("no such event")]
     NoSuchEvent,
 }

@@ -568,8 +568,9 @@ pub(crate) enum CsvError {
     #[error(transparent)] EventData(#[from] event::DataError),
     #[error(transparent)] IntoInner(#[from] csv::IntoInnerError<csv::Writer<Vec<u8>>>),
     #[error(transparent)] Reqwest(#[from] reqwest::Error),
+    #[error(transparent)] ResponseStatus(#[from] wheel::traits::ResponseStatusError),
     #[error(transparent)] Sql(#[from] sqlx::Error),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] UserData(#[from] racetime_bot::UserDataError),
 }
 
 impl<E: Into<CsvError>> From<E> for StatusOrError<CsvError> {
