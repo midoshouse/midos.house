@@ -6350,6 +6350,7 @@ async fn create_rooms(global: Arc<GlobalState>, mut shutdown: rocket::Shutdown) 
                         }
                         cal_event.race.save(&mut transaction).await?;
                     }
+                    println!("saving for create_rooms iteration"); //DEBUG
                     transaction.commit().await?;
                 });
             }
