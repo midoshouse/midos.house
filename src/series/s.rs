@@ -1910,7 +1910,10 @@ pub(crate) async fn info(transaction: &mut Transaction<'_, Postgres>, data: &Dat
                 }
             }
         }),
-        "10" => None, //TODO
+        "10" => {
+            let _ = static_url!("event/s/10-qualifier-schedule.png");
+            None //TODO
+        }
         _ => None,
     })
 }
