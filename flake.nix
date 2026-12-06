@@ -14,6 +14,7 @@
             default = { pkgs, ... }: {
                 packages = with pkgs; [
                     cargo
+                    python3
                     sqlx-cli
                 ];
             };
