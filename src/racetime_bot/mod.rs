@@ -252,6 +252,7 @@ pub(crate) enum Goal {
     S6,
     S7,
     S8,
+    S9,
     S10Test,
     ScrubsS5,
     ScrubsS6,
@@ -333,6 +334,7 @@ impl Goal {
             Self::S6 => Ok((Series::Standard, "6")),
             Self::S7 => Ok((Series::Standard, "7")),
             Self::S8 => Err(|series, event| series == Series::Standard && matches!(event, "8" | "8cc")),
+            Self::S9 => Err(|series, event| series == Series::Standard && matches!(event, "9" | "9cc")),
             Self::S10Test => Ok((Series::Standard, "10test")),
             Self::ScrubsS5 => Ok((Series::Scrubs, "5")),
             Self::ScrubsS6 => Ok((Series::Scrubs, "6")),
@@ -346,7 +348,7 @@ impl Goal {
             Self::SlugOpen2026 => Ok((Series::SlugOpen, "2026")),
             Self::SongsOfHope => Ok((Series::SongsOfHope, "1")),
             Self::SpoilerLog2026 => Ok((Series::SpoilerLog, "2026")),
-            Self::StandardRuleset => Err(|series, event| series == Series::Standard && matches!(event, "w" | "9" | "9cc")),
+            Self::StandardRuleset => Err(|series, event| series == Series::Standard && matches!(event, "w" | "10")),
             Self::TournamentOfTruthS2 => Ok((Series::TournamentOfTruth, "2")),
             Self::TournoiFrancoS3 => Ok((Series::TournoiFrancophone, "3")),
             Self::TournoiFrancoS4 => Ok((Series::TournoiFrancophone, "4")),
@@ -408,6 +410,7 @@ impl Goal {
             | Self::S6
             | Self::S7
             | Self::S8
+            | Self::S9
             | Self::S10Test
             | Self::ScrubsS5
             | Self::ScrubsS6
@@ -475,6 +478,7 @@ impl Goal {
             Self::S6 => "Standard Tournament Season 6",
             Self::S7 => "Standard Tournament Season 7",
             Self::S8 => "Standard Tournament Season 8",
+            Self::S9 => "Standard Tournament Season 9",
             Self::S10Test => "Standard Tournament Season 10 Testing",
             Self::ScrubsS5 => "Scrubs Tournament Season 5",
             Self::ScrubsS6 => "Scrubs Tournament Season 6",
@@ -541,6 +545,7 @@ impl Goal {
             | Self::S6
             | Self::S7
             | Self::S8
+            | Self::S9
             | Self::S10Test
             | Self::ScrubsS5
             | Self::ScrubsS6
@@ -613,6 +618,7 @@ impl Goal {
             | Self::RupeesOfTime
             | Self::S6
             | Self::S8
+            | Self::S9
             | Self::S10Test
             | Self::ScrubsS5
             | Self::ScrubsS6
@@ -659,6 +665,7 @@ impl Goal {
             | Self::S6
             | Self::S7
             | Self::S8
+            | Self::S9
             | Self::S10Test
             | Self::SpoilerLog2026
             | Self::StandardRuleset
@@ -772,6 +779,7 @@ impl Goal {
                 | Self::S6
                 | Self::S7
                 | Self::S8
+                | Self::S9
                 | Self::Sgl2025
                 | Self::Sgl2026
                 | Self::Sgss2026
@@ -816,6 +824,7 @@ impl Goal {
             Self::S6 => VersionedBranch::Pinned { version: rando::Version::from_dev(7, 1, 0) },
             Self::S7 => VersionedBranch::Pinned { version: rando::Version::from_dev(8, 1, 0) },
             Self::S8 => VersionedBranch::Pinned { version: rando::Version::from_dev(8, 2, 0) },
+            Self::S9 => VersionedBranch::Pinned { version: rando::Version::from_dev(9, 0, 0) },
             Self::S10Test => VersionedBranch::Pinned { version: rando::Version::from_dev(9, 1, 40) },
             Self::ScrubsS5 => VersionedBranch::Pinned { version: rando::Version::from_dev(7, 1, 175) },
             Self::ScrubsS6 => VersionedBranch::Pinned { version: rando::Version::from_dev(8, 2, 0) },
@@ -884,6 +893,7 @@ impl Goal {
             Self::S6 => Some(s::s6_settings()),
             Self::S7 => None, // settings draft
             Self::S8 => Some(s::s8_settings()),
+            Self::S9 => Some(s::s9_settings()),
             Self::S10Test => Some(s::s10_test_settings_week6()),
             Self::ScrubsS5 => Some(scrubs::s5_settings()),
             Self::ScrubsS6 => Some(scrubs::s6_settings()),
@@ -942,6 +952,7 @@ impl Goal {
             | Self::Mq
             | Self::S6
             | Self::S8
+            | Self::S9
             | Self::ScrubsS5
             | Self::ScrubsS6
             | Self::ScrubsS7
@@ -1160,6 +1171,7 @@ impl Goal {
             | Self::Pic7
             | Self::S6
             | Self::S8
+            | Self::S9
             | Self::ScrubsS5
             | Self::ScrubsS6
             | Self::ScrubsS7
@@ -1747,16 +1759,6 @@ impl Goal {
             }
             Self::StandardRuleset => match args {
                 [] => return Ok(SeedCommandParseResult::SendPresets { language: English, msg: "the preset is required" }),
-                [arg] if arg == "s8" => SeedCommandParseResult::Regular {
-                    rando_version_override: None,
-                    settings: s::s8_settings(),
-                    plando: serde_json::Map::default(),
-                    bingo_passphrase: None,
-                    unlock_spoiler_log,
-                    language: English,
-                    article: "an",
-                    description: format!("S8 seed"),
-                },
                 [arg] if arg == "weekly" => {
                     //TODO offer rolling archived weekly settings?
                     SeedCommandParseResult::SendPresets { language: English, msg: "weekly settings are no longer available" }
@@ -2845,32 +2847,6 @@ fn format_password(password: NESlice<'_, Button>) -> String {
     password.iter().map(|icon| icon.to_racetime_emoji()).join(" ")
 }
 
-fn button_to_discord_emoji(button: Button) -> ReactionType {
-    ReactionType::Custom {
-        animated: false,
-        id: EmojiId::new(match button {
-            Button::A => 1309343414042628196,
-            Button::CDown => 1309343430626775090,
-            Button::CRight => 1309343447257190450,
-            Button::CLeft => 1309343462650548265,
-            Button::CUp => 1309343477020229712,
-            Button::L => 1503727331355791361,
-            Button::R => 1503727353946312858,
-            Button::Z => 1503727371323314276,
-        }),
-        name: Some(match button {
-            Button::A => format!("a_"),
-            Button::CDown => format!("c_down"),
-            Button::CRight => format!("c_right"),
-            Button::CLeft => format!("c_left"),
-            Button::CUp => format!("c_up"),
-            Button::L => format!("l_"),
-            Button::R => format!("r_"),
-            Button::Z => format!("z_"),
-        }),
-    }
-}
-
 async fn room_options(goal: Goal, event: &event::Data<'_>, cal_event: &cal::Event, info_user: String, info_bot: String, auto_start: bool) -> racetime::StartRace {
     racetime::StartRace {
         goal: goal.as_str().to_owned(),
@@ -2892,7 +2868,7 @@ async fn room_options(goal: Goal, event: &event::Data<'_>, cal_event: &cal::Even
         allow_comments: true,
         hide_comments: true,
         allow_prerace_chat: event.series != Series::Standard || !matches!(&*event.event, "8") || cal_event.race.phase.as_ref().is_none_or(|phase| phase != "Qualifier"),
-        allow_midrace_chat: event.series != Series::Standard || !matches!(&*event.event, "8" | "9") || cal_event.race.phase.as_ref().is_none_or(|phase| phase != "Qualifier"),
+        allow_midrace_chat: event.series != Series::Standard || !matches!(&*event.event, "8" | "9" | "10") || cal_event.race.phase.as_ref().is_none_or(|phase| phase != "Qualifier"),
         allow_non_entrant_chat: false, // only affects the race while it's ongoing, so !monitor still works
         chat_message_delay: 0,
         info_user, info_bot, auto_start,
@@ -3023,6 +2999,7 @@ trait SeedHandler {
                     | Goal::Pic7
                     | Goal::S6
                     | Goal::S8
+                    | Goal::S9
                     | Goal::S10Test
                     | Goal::ScrubsS5
                     | Goal::ScrubsS6
@@ -3094,7 +3071,7 @@ trait SeedHandler {
                         let mut settings = settings.into_owned();
                         settings.insert(format!("password_lock"), json!(true));
                         self.roll_seed(ctx, goal.preroll_seeds(), version, settings, serde_json::Map::default(), None, goal.unlock_spoiler_log(true, false), English, "an", match &*event.event {
-                            "9" | "9cc" => format!("S9 seed"),
+                            "10" => format!("S10 seed"),
                             _ => unimplemented!(),
                         }).await
                     }
@@ -4087,6 +4064,18 @@ impl RaceHandler<GlobalState> for Handler {
                             ).await?,
                             Goal::S8 => ctx.send_message(
                                 "Welcome! This is a practice room for Standard Tournament Season 8 and its Challenge Cup. Learn more about the tournaments at https://midos.house/event/s/8 and https://midos.house/event/s/8cc",
+                                true,
+                                vec![
+                                    ("Roll seed", ActionButton::Message {
+                                        message: format!("!seed"),
+                                        help_text: Some(format!("Create a seed with the settings used for the tournament.")),
+                                        survey: None,
+                                        submit: None,
+                                    }),
+                                ],
+                            ).await?,
+                            Goal::S9 => ctx.send_message(
+                                "Welcome! This is a practice room for Standard Tournament Season 9 and its Challenge Cup. Learn more about the tournaments at https://midos.house/event/s/9 and https://midos.house/event/s/9cc",
                                 true,
                                 vec![
                                     ("Roll seed", ActionButton::Message {
@@ -5467,31 +5456,6 @@ impl RaceHandler<GlobalState> for Handler {
                     } else if let Some(password) = extra.password {
                         ctx.say(format!("This seed is password protected. To start a file, enter this password on the file select screen:\n{}\nYou are allowed to enter the password before the race starts.", format_password(password.as_nonempty_slice()))).await?;
                         set_bot_raceinfo(ctx, seed, None /*TODO support RSL seeds with password lock? */, true).await?;
-                        if let Some(OfficialRaceData { cal_event, event, .. }) = &self.official_data {
-                            if event.series == Series::Standard && cal_event.race.entrants == Entrants::Open && event.discord_guild == Some(discord_bot::OOTR_GUILD) {
-                                // post password on Discord as a contingency for racetime.gg issues in large qualifiers
-                                //TODO get https://github.com/racetimeGG/racetime-app/pull/232 merged, then retire this feature
-                                let channel = match &*event.event {
-                                    "8" => Some(ChannelId::new(1306254442298998884)),
-                                    "9" => Some(ChannelId::new(1444301469011415111)),
-                                    _ => {
-                                        if let Environment::Production = Environment::default() {
-                                            wheel::night_report(&format!("{}/error", night_path()), Some(&format!("no password channel configured for event s/{}", event.event))).await?;
-                                        }
-                                        None
-                                    }
-                                };
-                                if let Some(channel) = channel {
-                                    let mut msg = MessageBuilder::default();
-                                    msg.push("Seed password: ");
-                                    msg.push_emoji(&ReactionType::Custom { animated: false, id: EmojiId::new(658692193338392614), name: Some(format!("staffClef")) });
-                                    for note in password {
-                                        msg.push_emoji(&button_to_discord_emoji(note));
-                                    }
-                                    channel.say(discord_ctx!(ctx.global_state), msg.build()).await?;
-                                }
-                            }
-                        }
                     }
                 });
                 self.password_sent = true;
@@ -5664,6 +5628,7 @@ impl RaceHandler<GlobalState> for Handler {
                     | Goal::S6
                     | Goal::S7
                     | Goal::S8
+                    | Goal::S9
                     | Goal::S10Test
                     | Goal::ScrubsS5
                     | Goal::ScrubsS6

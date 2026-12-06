@@ -501,13 +501,13 @@ impl<'a> Data<'a> {
     pub(crate) async fn qualifier_kind(&self, transaction: &mut Transaction<'_, Postgres>, me: Option<&User>) -> Result<QualifierKind, DataError> {
         Ok(match (self.series, &*self.event) {
             (Series::SongsOfHope, "1") => QualifierKind::SongsOfHope,
-            (Series::SpeedGaming, "2023onl" | "2024onl" | "2025onl") | (Series::Standard, "8" | "9" | "9cc") => QualifierKind::Score {
+            (Series::SpeedGaming, "2023onl" | "2024onl" | "2025onl") | (Series::Standard, "8" | "9" | "9cc" | "10") => QualifierKind::Score {
                 score_kind: match (self.series, &*self.event) {
                     (Series::SpeedGaming, "2023onl") => teams::QualifierScoreKind::Sgl2023Online,
                     (Series::SpeedGaming, "2024onl") => teams::QualifierScoreKind::Sgl2024Online,
                     (Series::SpeedGaming, "2025onl") => teams::QualifierScoreKind::Sgl2025Online,
                     (Series::Standard, "8") => teams::QualifierScoreKind::StandardS4,
-                    (Series::Standard, "9" | "9cc") => teams::QualifierScoreKind::StandardS9,
+                    (Series::Standard, "9" | "9cc" | "10") => teams::QualifierScoreKind::StandardS9,
                     _ => unreachable!("checked by outer match"),
                 },
                 series: self.series,
@@ -517,10 +517,11 @@ impl<'a> Data<'a> {
                     "2025onl" => "2025onl",
                     "8" => "8",
                     "9" | "9cc" => "9",
+                    "10" => "10",
                     _ => unreachable!("checked by outer match"),
                 },
                 exclude_players: match (self.series, &*self.event) {
-                    (Series::SpeedGaming, "2023onl" | "2024onl" | "2025onl") | (Series::Standard, "8" | "9") => 0,
+                    (Series::SpeedGaming, "2023onl" | "2024onl" | "2025onl") | (Series::Standard, "8" | "9" | "10") => 0,
                     (Series::Standard, "9cc") => 32,
                     _ => unreachable!("checked by outer match"),
                 },
@@ -808,7 +809,7 @@ impl<'a> Data<'a> {
             }
             @if let Some(start) = self.start(&mut *transaction).await? {
                 h2 {
-                    @if let (Series::Standard, "8" | "9") = (self.series, &*self.event) {
+                    @if let (Series::Standard, "8" | "9" | "10") = (self.series, &*self.event) {
                         : "Brackets: ";
                     }
                     : format_datetime(start, DateTimeFormat { long: true, running_text: false });

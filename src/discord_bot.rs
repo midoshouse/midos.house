@@ -27,8 +27,15 @@ use {
 
 pub(crate) const FENHL: UserId = UserId::new(86841168427495424);
 pub(crate) const OOTR_GUILD: GuildId = GuildId::new(274180765816848384);
-const S9_RESTREAM_PLANNING: ChannelId = ChannelId::new(1444282780489093170);
 const BUTTONS_PER_PAGE: usize = 25;
+
+fn restream_planning_channel(series: Series, event: &str) -> Option<ChannelId> {
+    match (series, event) {
+        (Series::Standard, "9") => Some(ChannelId::new(1444282780489093170)),
+        (Series::Standard, "10") => Some(ChannelId::new(1578000330497593474)),
+        _ => None,
+    }
+}
 
 /// A wrapper around serenity's Discord snowflake types that can be stored in a PostgreSQL database as a BIGINT.
 #[derive(Debug)]
@@ -79,7 +86,6 @@ pub(crate) trait MessageBuilderExt {
     async fn mention_entrant_long(&mut self, transaction: &mut Transaction<'_, Postgres>, guild: Option<GuildId>, entrant: &Entrant) -> sqlx::Result<&mut Self>;
     async fn mention_team(&mut self, transaction: &mut Transaction<'_, Postgres>, guild: Option<GuildId>, team: &Team) -> sqlx::Result<&mut Self>;
     fn mention_user(&mut self, user: &User) -> &mut Self;
-    fn push_emoji(&mut self, emoji: &ReactionType) -> &mut Self;
     fn push_named_link_no_preview(&mut self, name: impl Into<Content>, url: impl Into<Content>) -> &mut Self;
     fn push_named_link_safe_no_preview(&mut self, name: impl Into<Content>, url: impl Into<Content>) -> &mut Self;
 }
@@ -145,10 +151,6 @@ impl MessageBuilderExt for MessageBuilder {
         } else {
             self.push_safe(user.display_name())
         }
-    }
-
-    fn push_emoji(&mut self, emoji: &ReactionType) -> &mut Self {
-        self.push(emoji.to_string())
     }
 
     fn push_named_link_no_preview(&mut self, name: impl Into<Content>, url: impl Into<Content>) -> &mut Self {
@@ -1717,7 +1719,7 @@ pub(crate) fn configure_builder(discord_builder: serenity_utils::Builder, global
                                                 race.schedule.set_live_start(start);
                                                 race.schedule_updated_at = Some(Timestamp::now());
                                                 let mut cal_event = cal::Event { kind: cal::EventKind::Normal, race };
-                                                if let Some(was_scheduled) = was_scheduled && event.series == Series::Standard && event.event == "9" {
+                                                if let Some(was_scheduled) = was_scheduled && let Some(restream_planning_channel) = restream_planning_channel(event.series, &event.event) {
                                                     let mut content = MessageBuilder::default();
                                                     cal_event.format_discord(&mut transaction, Some(OOTR_GUILD), English, &mut content).await?;
                                                     content.push(" was rescheduled");
@@ -1727,7 +1729,7 @@ pub(crate) fn configure_builder(discord_builder: serenity_utils::Builder, global
                                                     }
                                                     content.push(" to ");
                                                     content.push_timestamp_jiff(start, serenity_utils::message::TimestampStyle::LongDateTime);
-                                                    S9_RESTREAM_PLANNING.say(ctx, content.build()).await?;
+                                                    restream_planning_channel.say(ctx, content.build()).await?;
                                                 }
                                                 if start - Timestamp::now() < SignedDuration::from_mins(30) {
                                                     let (global, racetime_host) = {
@@ -1952,13 +1954,13 @@ pub(crate) fn configure_builder(discord_builder: serenity_utils::Builder, global
                                                     _ => panic!("tried to schedule race with not 2 or 3 MH teams as async"),
                                                 };
                                                 let mut cal_event = cal::Event { race, kind };
-                                                if let RaceSchedule::Live { start, .. } = was_scheduled && event.series == Series::Standard && event.event == "9" {
+                                                if let RaceSchedule::Live { start, .. } = was_scheduled && let Some(restream_planning_channel) = restream_planning_channel(event.series, &event.event) {
                                                     let mut content = MessageBuilder::default();
                                                     cal_event.format_discord(&mut transaction, Some(OOTR_GUILD), English, &mut content).await?;
                                                     content.push(" was rescheduled from ");
                                                     content.push_timestamp_jiff(start, serenity_utils::message::TimestampStyle::LongDateTime);
                                                     content.push(" to async");
-                                                    S9_RESTREAM_PLANNING.say(ctx, content.build()).await?;
+                                                    restream_planning_channel.say(ctx, content.build()).await?;
                                                 }
                                                 if start - Timestamp::now() < SignedDuration::from_mins(30) {
                                                     let (global, racetime_host) = {
@@ -2176,14 +2178,14 @@ pub(crate) fn configure_builder(discord_builder: serenity_utils::Builder, global
                                                         }
                                                     })
                                                 )).await?;
-                                                if event.series == Series::Standard && event.event == "9" {
+                                                if let Some(restream_planning_channel) = restream_planning_channel(event.series, &event.event) {
                                                     let cal_event = cal::Event { kind: cal::EventKind::Normal, race };
                                                     let mut content = MessageBuilder::default();
                                                     cal_event.format_discord(&mut transaction, Some(OOTR_GUILD), English, &mut content).await?;
                                                     content.push(" (previous starting time: ");
                                                     content.push_timestamp_jiff(old_start, serenity_utils::message::TimestampStyle::LongDateTime);
                                                     content.push(") was removed from the schedule");
-                                                    S9_RESTREAM_PLANNING.say(ctx, content.build()).await?;
+                                                    restream_planning_channel.say(ctx, content.build()).await?;
                                                 }
                                                 transaction.commit().await?;
                                             }
