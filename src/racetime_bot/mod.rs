@@ -6288,7 +6288,10 @@ async fn create_rooms(global: Arc<GlobalState>, mut shutdown: rocket::Shutdown) 
                                         }
                                     }
                                 }
-                            } else if !cal_event.is_private_async_part() && let Some(channel) = event.discord_race_room_channel {
+                            } else if !cal_event.is_private_async_part() && let Some(mut channel) = event.discord_race_room_channel {
+                                if event.series == Series::Standard && event.event == "10" && cal_event.race.phase.as_ref().is_some_and(|phase| phase == "Weekly") {
+                                    channel = ChannelId::new(312609327603122186); // #standard-race-planning, special-cased as requested by the organizers
+                                }
                                 if let Some(thread) = cal_event.race.scheduling_thread {
                                     thread.send_message(ctx, {
                                         let mut msg = CreateMessage::default().content(&msg);
