@@ -2009,10 +2009,7 @@ pub(crate) async fn info(transaction: &mut Transaction<'_, Postgres>, data: &Dat
                             em : "as well as";
                             : " Light Arrows)";
                         }
-                        li {
-                            : "Ganon's Castle Boss Key on 6 medallions ";
-                            em : "(reward layout in the pause menu)";
-                        }
+                        li : "Ganon's Castle Boss Key on 6 medallions ";
                         li : "Closed Deku Tree";
                         li : "All Locations Reachable";
                         li : "Chest Appearance Matches Contents (CAMC)";
