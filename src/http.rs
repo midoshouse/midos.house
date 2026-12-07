@@ -714,7 +714,7 @@ pub(crate) async fn rocket(global: Arc<GlobalState>, port: u16) -> Result<Rocket
 /// Ensures no route collisions
 #[tokio::test]
 async fn test_rocket() -> Result<(), crate::Error> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let Rocket { .. } = rocket(GlobalState::dummy().await?, 24814).await?;
     Ok(())
 }

@@ -175,7 +175,7 @@ async fn main(Args { port, subcommand }: Args) -> Result<bool, Error> {
             default_panic_hook(info)
         }));
     }
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     if let Some(subcommand) = subcommand {
         #[cfg(unix)] let mut sock = UnixStream::connect(unix_socket::PATH).await.at_unknown()?;
         #[cfg(unix)] subcommand.write(&mut sock).await?;
