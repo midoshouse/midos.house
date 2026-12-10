@@ -3507,6 +3507,7 @@ impl RaceHandler<GlobalState> for Handler {
             let mut transaction = ctx.global_state.db_pool.begin().await?;
             let event = event::Data::new(&mut transaction, series, event).await?.expect("missing hardcoded event");
             if let MatchSource::Scrubs(scrubs_id) = event.match_source() {
+                sleep(Duration::from_secs(1)).await; // mitigate suspected race condition between race room being opened and Scrubs backend reporting the association
                 scrubs::import(&ctx.global_state, &mut transaction, &event, scrubs_id).await?;
             }
             transaction.commit().await?;
