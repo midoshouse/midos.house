@@ -893,15 +893,16 @@ pub(crate) async fn signups_sorted(transaction: &mut Transaction<'_, Postgres>, 
     Ok(signups)
 }
 
-#[derive(Debug, thiserror::Error, rocket_util::Error)]
+#[derive(Debug, thiserror::Error, IsNetworkError, rocket_util::Error)]
+#[rocket_util(is_network_error)]
 pub(crate) enum Error {
     #[error(transparent)] Cal(#[from] cal::Error),
     #[error(transparent)] Data(#[from] DataError),
     #[error(transparent)] Event(#[from] event::Error),
     #[error(transparent)] Page(#[from] PageError),
-    #[error(transparent)] PgInterval(#[from] PgIntervalDecodeError),
+    #[error(transparent)] #[is_network_error = false] PgInterval(#[from] PgIntervalDecodeError),
     #[error(transparent)] Process(#[from] wheel::process::Error),
-    #[error(transparent)] Sql(#[from] sqlx::Error),
+    #[error(transparent)] #[is_network_error = false] Sql(#[from] sqlx::Error),
     #[error("no such event")]
     NoSuchEvent,
 }
